@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:territory_hunt/core/theme/app_theme.dart';
 import 'package:territory_hunt/features/auth/provider/auth_provider.dart';
 import 'package:territory_hunt/features/auth/screens/auth_screen.dart';
-import 'package:territory_hunt/features/home/screens/home_screen.dart';
+import 'package:territory_hunt/features/map/provider/map_provider.dart';
+import 'package:territory_hunt/features/map/screens/map_screen.dart';
 
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
@@ -13,6 +14,7 @@ class MainApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => MapProvider()),
       ],
       child: MaterialApp(
         title: 'Territory Hunt',
@@ -35,6 +37,6 @@ class AuthGate extends StatelessWidget {
       return const AuthScreen();
     }
 
-    return const HomeScreen();
+    return const MapScreen();
   }
 }
