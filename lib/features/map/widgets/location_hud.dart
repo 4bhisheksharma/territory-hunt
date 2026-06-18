@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../model/location_permission_state.dart';
 import '../provider/map_provider.dart';
 
-/// Compact status card showing live tracking state and coordinates.
+/// Compact status card: live tracking state, coordinates, and trail controls.
 class LocationHud extends StatelessWidget {
   const LocationHud({super.key, required this.map});
 
@@ -15,8 +15,7 @@ class LocationHud extends StatelessWidget {
     if (position == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final isBackground =
-        map.permissionState == LocationPermissionState.always;
+    final isBackground = map.permissionState == LocationPermissionState.always;
 
     return Card(
       child: Padding(
@@ -63,9 +62,64 @@ class LocationHud extends StatelessWidget {
                   ),
               ],
             ),
+            const Divider(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: _Metric(
+                    label: 'Trail',
+                    value: _formatDistance(map.trailDistanceMeters),
+                  ),
+                ),
+                Expanded(
+                  child: _Metric(
+                    label: 'Points',
+                    value: '${map.trailPointCount}',
+                  ),
+                ),
+                _TrailActions(map: map),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  static String _formatDistance(double meters) {
+    if (meters >= 1000) {
+      return '${(meters / 1000).toStringAsFixed(2)} km';
+    }
+    return '${meters.toStringAsFixed(0)} m';
+  }
+}
+
+class _TrailActions extends StatelessWidget {
+  const _TrailActions({required this.map});
+
+  final MapProvider map;
+
+  @override
+  Widget build(BuildContext context) {
+    final recording = map.isRecording;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.filledTonal(
+          onPressed: map.toggleRecording,
+          icon: Icon(recording ? Icons.pause : Icons.play_arrow),
+          tooltip: recording ? 'Pause trail' : 'Resume trail',
+          visualDensity: VisualDensity.compact,
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          onPressed: map.trailPointCount > 0 ? map.clearTrail : null,
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Clear trail',
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
     );
   }
 }
@@ -78,8 +132,7 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color =
-        active ? theme.colorScheme.primary : theme.colorScheme.error;
+    final color = active ? theme.colorScheme.primary : theme.colorScheme.error;
 
     return Container(
       width: 10,

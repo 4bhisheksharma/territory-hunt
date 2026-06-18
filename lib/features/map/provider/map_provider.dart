@@ -9,8 +9,15 @@ import '../model/location_permission_state.dart';
 import '../services/location_service.dart';
 
 class MapProvider extends ChangeNotifier {
+  MapProvider({LocationService? locationService})
+      : _locationService = locationService ?? LocationService();
+
   final LocationService _locationService;
   StreamSubscription<Position>? _positionSubscription;
+
+  /// Ignore sub-[_minSegmentMeters] GPS jitter so the trail stays clean.
+  static const double _minSegmentMeters = 4;
+  static const Distance _distance = Distance();
 
   LatLng? _currentPosition;
   double? _accuracyMeters;
@@ -20,8 +27,10 @@ class MapProvider extends ChangeNotifier {
   bool _isTracking = false;
   String? _error;
 
-  MapProvider({LocationService? locationService})
-      : _locationService = locationService ?? LocationService();
+  final List<LatLng> _trail = <LatLng>[];
+  int _trailVersion = 0;
+  bool _isRecording = true;
+  double _trailDistanceMeters = 0;
 
   LatLng? get currentPosition => _currentPosition;
   double? get accuracyMeters => _accuracyMeters;
@@ -31,6 +40,14 @@ class MapProvider extends ChangeNotifier {
   bool get isTracking => _isTracking;
   String? get error => _error;
   bool get canTrack => _permissionState.canTrack;
+
+  /// Live points of the active trail. The list is mutated in place; listen to
+  /// [trailVersion] (e.g. via a `Selector`) to rebuild only when it changes.
+  List<LatLng> get trail => _trail;
+  int get trailVersion => _trailVersion;
+  int get trailPointCount => _trail.length;
+  bool get isRecording => _isRecording;
+  double get trailDistanceMeters => _trailDistanceMeters;
 
   Future<void> initializeTracking() async {
     if (_isInitializing) return;
@@ -76,6 +93,22 @@ class MapProvider extends ChangeNotifier {
     await retryPermissionRequest();
   }
 
+  void setRecording(bool value) {
+    if (_isRecording == value) return;
+    _isRecording = value;
+    notifyListeners();
+  }
+
+  void toggleRecording() => setRecording(!_isRecording);
+
+  void clearTrail() {
+    if (_trail.isEmpty && _trailDistanceMeters == 0) return;
+    _trail.clear();
+    _trailDistanceMeters = 0;
+    _trailVersion++;
+    notifyListeners();
+  }
+
   Future<void> _startPositionStream() async {
     await _positionSubscription?.cancel();
 
@@ -98,17 +131,39 @@ class MapProvider extends ChangeNotifier {
   }
 
   void _onPosition(Position position) {
-    _currentPosition = LatLng(position.latitude, position.longitude);
+    final point = LatLng(position.latitude, position.longitude);
+    _currentPosition = point;
     _accuracyMeters = position.accuracy;
     _speedMps = position.speed;
     _error = null;
+    _appendToTrail(point);
     notifyListeners();
+  }
+
+  void _appendToTrail(LatLng point) {
+    if (!_isRecording) return;
+
+    if (_trail.isEmpty) {
+      _trail.add(point);
+      _trailVersion++;
+      return;
+    }
+
+    final meters = _distance.as(LengthUnit.Meter, _trail.last, point);
+    if (meters < _minSegmentMeters) return;
+
+    _trail.add(point);
+    _trailDistanceMeters += meters;
+    _trailVersion++;
   }
 
   Future<void> stopTracking() async {
     await _positionSubscription?.cancel();
     _positionSubscription = null;
     _isTracking = false;
+    _trail.clear();
+    _trailDistanceMeters = 0;
+    _trailVersion++;
     notifyListeners();
   }
 
