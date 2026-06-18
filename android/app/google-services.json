@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "377877002812",
+    "project_id": "territory-hunt",
+    "storage_bucket": "territory-hunt.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:377877002812:android:bcef9f39af301796006139",
+        "android_client_info": {
+          "package_name": "app.abhishek.territoryhunt"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "377877002812-udguru276t8vg5nunhon580i6ur59gbv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.abhishek.territoryhunt",
+            "certificate_hash": "0b5a1aca1b6ee1206cf374e1c494bb30a19cc3f7"
+          }
+        },
+        {
+          "client_id": "377877002812-j4tbmtv3n8k4ce5uemg5tcbglinf7oko.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBlrPEWDfb78kMWPEeqGDNpl5w6XQPq1Pk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "377877002812-j4tbmtv3n8k4ce5uemg5tcbglinf7oko.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "377877002812-oue5hedjdiu5hfnct33qkq9pl1u9vgus.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.abhishek.territoryhunt"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

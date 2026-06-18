@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:territory_hunt/core/theme/app_theme.dart';
+import 'package:territory_hunt/features/auth/provider/auth_provider.dart';
+import 'package:territory_hunt/features/auth/screens/auth_screen.dart';
+import 'package:territory_hunt/features/home/screens/home_screen.dart';
+
+class MainApp extends StatelessWidget {
+  const MainApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ],
+      child: MaterialApp(
+        title: 'Territory Hunt',
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        home: const AuthGate(),
+      ),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+
+    if (user == null) {
+      return const AuthScreen();
+    }
+
+    return const HomeScreen();
+  }
+}
