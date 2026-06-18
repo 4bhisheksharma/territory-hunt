@@ -31,6 +31,14 @@ class MapProvider extends ChangeNotifier {
   int _trailVersion = 0;
   bool _isRecording = true;
   double _trailDistanceMeters = 0;
+  bool _isSimulating = false;
+  Timer? _simulationTimer;
+  int _simulationBearingIndex = 0;
+
+  static const double _simulationStepMeters = 12;
+  static const List<double> _simulationBearings = <double>[
+    0, 45, 90, 135, 180, 225, 270, 315,
+  ];
 
   LatLng? get currentPosition => _currentPosition;
   double? get accuracyMeters => _accuracyMeters;
@@ -48,6 +56,7 @@ class MapProvider extends ChangeNotifier {
   int get trailPointCount => _trail.length;
   bool get isRecording => _isRecording;
   double get trailDistanceMeters => _trailDistanceMeters;
+  bool get isSimulating => _isSimulating;
 
   Future<void> initializeTracking() async {
     if (_isInitializing) return;
@@ -109,6 +118,48 @@ class MapProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Moves the player one simulated step for debug/testing (≈12 m).
+  void simulateStep(double bearingDegrees) {
+    final origin = _currentPosition;
+    if (origin == null) return;
+
+    final next = _distance.offset(
+      origin,
+      _simulationStepMeters,
+      bearingDegrees,
+    );
+    _updatePosition(next, accuracyMeters: 5, speedMps: 1.2);
+  }
+
+  void toggleAutoSimulation() {
+    if (_isSimulating) {
+      stopAutoSimulation();
+    } else {
+      startAutoSimulation();
+    }
+  }
+
+  void startAutoSimulation() {
+    if (_isSimulating || _currentPosition == null) return;
+    _isSimulating = true;
+    _simulationTimer = Timer.periodic(
+      const Duration(milliseconds: 800),
+      (_) {
+        simulateStep(_simulationBearings[_simulationBearingIndex]);
+        _simulationBearingIndex =
+            (_simulationBearingIndex + 1) % _simulationBearings.length;
+      },
+    );
+    notifyListeners();
+  }
+
+  void stopAutoSimulation() {
+    _simulationTimer?.cancel();
+    _simulationTimer = null;
+    _isSimulating = false;
+    notifyListeners();
+  }
+
   Future<void> _startPositionStream() async {
     await _positionSubscription?.cancel();
 
@@ -131,10 +182,21 @@ class MapProvider extends ChangeNotifier {
   }
 
   void _onPosition(Position position) {
-    final point = LatLng(position.latitude, position.longitude);
+    _updatePosition(
+      LatLng(position.latitude, position.longitude),
+      accuracyMeters: position.accuracy,
+      speedMps: position.speed,
+    );
+  }
+
+  void _updatePosition(
+    LatLng point, {
+    double? accuracyMeters,
+    double? speedMps,
+  }) {
     _currentPosition = point;
-    _accuracyMeters = position.accuracy;
-    _speedMps = position.speed;
+    if (accuracyMeters != null) _accuracyMeters = accuracyMeters;
+    if (speedMps != null) _speedMps = speedMps;
     _error = null;
     _appendToTrail(point);
     notifyListeners();
@@ -158,6 +220,7 @@ class MapProvider extends ChangeNotifier {
   }
 
   Future<void> stopTracking() async {
+    stopAutoSimulation();
     await _positionSubscription?.cancel();
     _positionSubscription = null;
     _isTracking = false;
@@ -169,6 +232,7 @@ class MapProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    stopAutoSimulation();
     _positionSubscription?.cancel();
     super.dispose();
   }

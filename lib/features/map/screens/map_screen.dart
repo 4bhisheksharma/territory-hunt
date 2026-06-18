@@ -8,6 +8,7 @@ import 'package:territory_hunt/features/auth/provider/auth_provider.dart';
 import 'package:territory_hunt/features/map/provider/map_provider.dart';
 import 'package:territory_hunt/features/map/utils/player_color.dart';
 import 'package:territory_hunt/features/map/widgets/current_location_layer.dart';
+import 'package:territory_hunt/features/map/widgets/debug_movement_panel.dart';
 import 'package:territory_hunt/features/map/widgets/location_hud.dart';
 import 'package:territory_hunt/features/map/widgets/permission_prompt.dart';
 import 'package:territory_hunt/features/map/widgets/trail_layer.dart';
@@ -145,6 +146,15 @@ class _MapScreenState extends State<MapScreen> {
           initialCenter: initialCenter,
           trailColor: trailColor,
           onMapReady: _onMapReady,
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          top: 12,
+          child: SafeArea(
+            bottom: false,
+            child: const DebugMovementPanel(),
+          ),
         ),
         Positioned(
           right: 16,
