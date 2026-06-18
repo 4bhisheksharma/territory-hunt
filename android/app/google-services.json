@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "377877002812",
+    "project_id": "territory-hunt",
+    "storage_bucket": "territory-hunt.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:377877002812:android:bcef9f39af301796006139",
+        "android_client_info": {
+          "package_name": "app.abhishek.territoryhunt"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBlrPEWDfb78kMWPEeqGDNpl5w6XQPq1Pk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
