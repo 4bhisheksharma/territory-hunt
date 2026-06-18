@@ -31,6 +31,11 @@ class AuthProvider extends ChangeNotifier {
     _user =
         firebaseUser != null ? AppUser.fromFirebaseUser(firebaseUser) : null;
     notifyListeners();
+
+    // Keep the secure session cache in sync with the latest token/profile.
+    if (firebaseUser != null) {
+      unawaited(_service.persistSession(firebaseUser));
+    }
   }
 
   Future<void> signInWithGoogle() async {

@@ -1,32 +1,40 @@
-/// Simple key-value storage wrapper used across the app.
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Encrypted key-value storage wrapper backed by [FlutterSecureStorage].
 ///
-/// The default implementation keeps values in memory. Swap the body for a
-/// persistent backend (e.g. shared_preferences or hive) without changing any
-/// of the calling code.
+/// Values are encrypted at rest (AES-GCM via the Android Keystore and the iOS
+/// Keychain), making this suitable for sensitive data such as auth tokens and
+/// session info. The public API mirrors a plain key-value store so callers stay
+/// decoupled from the underlying secure-storage implementation.
 class AppStorage {
   AppStorage._();
 
   static final AppStorage instance = AppStorage._();
 
-  final Map<String, String> _box = <String, String>{};
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock,
+    ),
+  );
 
-  Future<void> write(String key, String value) async {
-    _box[key] = value;
+  Future<void> write(String key, String value) {
+    return _storage.write(key: key, value: value);
   }
 
-  Future<String?> read(String key) async {
-    return _box[key];
+  Future<String?> read(String key) {
+    return _storage.read(key: key);
   }
 
-  Future<bool> contains(String key) async {
-    return _box.containsKey(key);
+  Future<bool> contains(String key) {
+    return _storage.containsKey(key: key);
   }
 
-  Future<void> remove(String key) async {
-    _box.remove(key);
+  Future<void> remove(String key) {
+    return _storage.delete(key: key);
   }
 
-  Future<void> clear() async {
-    _box.clear();
+  Future<void> clear() {
+    return _storage.deleteAll();
   }
 }
