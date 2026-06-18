@@ -1,4 +1,4 @@
-package com.example.territory_hunt
+package app.abhishek.territoryhunt
 
 import io.flutter.embedding.android.FlutterActivity
 
