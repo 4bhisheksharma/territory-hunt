@@ -66,5 +66,15 @@
       <string>UIInterfaceOrientationLandscapeLeft</string>
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <key>UIBackgroundModes</key>
+    <array>
+      <string>location</string>
+    </array>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Territory Hunt needs your location to show your position on the map and track your territory.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Territory Hunt needs background location to keep tracking your path when the screen is off.</string>
+    <key>NSLocationAlwaysUsageDescription</key>
+    <string>Territory Hunt needs background location to keep tracking your path when the screen is off.</string>
   </dict>
 </plist>
