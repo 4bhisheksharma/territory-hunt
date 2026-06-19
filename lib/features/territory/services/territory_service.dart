@@ -5,7 +5,7 @@ import 'package:territory_hunt/core/config/firebase_config.dart';
 import '../model/territory.dart';
 
 /// Reads and writes owned territories in the Realtime Database under the
-/// `territories/` node (feature.md F5 create + F6 render).
+/// `territories/` node (feature.md F5 create + F7 capture).
 class TerritoryService {
   TerritoryService({FirebaseDatabase? database})
       : _database = database ??
@@ -23,6 +23,25 @@ class TerritoryService {
   /// Creates a new territory under a generated key.
   Future<void> create(Territory territory) {
     return _ref.push().set(territory.toJson());
+  }
+
+  DatabaseReference newRef() => _ref.push();
+
+  /// Applies creates/updates and deletes in a single multi-path update.
+  Future<void> applyBatch({
+    required Map<String, Object?> upserts,
+    required List<String> deleteIds,
+  }) async {
+    if (upserts.isEmpty && deleteIds.isEmpty) return;
+
+    final batch = <String, Object?>{};
+    for (final id in deleteIds) {
+      batch['$_path/$id'] = null;
+    }
+    for (final entry in upserts.entries) {
+      batch['$_path/${entry.key}'] = entry.value;
+    }
+    await _database.ref().update(batch);
   }
 
   /// Streams all territories, re-emitting on any change.

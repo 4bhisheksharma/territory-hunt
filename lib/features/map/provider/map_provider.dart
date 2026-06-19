@@ -5,14 +5,20 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as permissions;
 
+import 'package:territory_hunt/features/territory/services/geometry_service.dart';
+
 import '../model/location_permission_state.dart';
 import '../services/location_service.dart';
 
 class MapProvider extends ChangeNotifier {
-  MapProvider({LocationService? locationService})
-      : _locationService = locationService ?? LocationService();
+  MapProvider({
+    LocationService? locationService,
+    GeometryService? geometry,
+  })  : _locationService = locationService ?? LocationService(),
+        _geometry = geometry ?? const GeometryService();
 
   final LocationService _locationService;
+  final GeometryService _geometry;
   StreamSubscription<Position>? _positionSubscription;
 
   /// Ignore sub-[_minSegmentMeters] GPS jitter so the trail stays clean.
@@ -27,6 +33,7 @@ class MapProvider extends ChangeNotifier {
   LatLng? _currentPosition;
   double? _accuracyMeters;
   double? _speedMps;
+  double? _headingDegrees;
   LocationPermissionState _permissionState = LocationPermissionState.unknown;
   bool _isInitializing = false;
   bool _isTracking = false;
@@ -51,6 +58,7 @@ class MapProvider extends ChangeNotifier {
   LatLng? get currentPosition => _currentPosition;
   double? get accuracyMeters => _accuracyMeters;
   double? get speedMps => _speedMps;
+  double? get headingDegrees => _headingDegrees;
   LocationPermissionState get permissionState => _permissionState;
   bool get isInitializing => _isInitializing;
   bool get isTracking => _isTracking;
@@ -211,6 +219,7 @@ class MapProvider extends ChangeNotifier {
       LatLng(position.latitude, position.longitude),
       accuracyMeters: position.accuracy,
       speedMps: position.speed,
+      headingDegrees: position.heading >= 0 ? position.heading : null,
     );
   }
 
@@ -218,7 +227,14 @@ class MapProvider extends ChangeNotifier {
     LatLng point, {
     double? accuracyMeters,
     double? speedMps,
+    double? headingDegrees,
   }) {
+    if (headingDegrees != null) {
+      _headingDegrees = headingDegrees;
+    } else if (_trail.length >= 2) {
+      _headingDegrees = _distance.bearing(_trail[_trail.length - 2], point);
+    }
+
     _currentPosition = point;
     if (accuracyMeters != null) _accuracyMeters = accuracyMeters;
     if (speedMps != null) _speedMps = speedMps;
@@ -248,12 +264,20 @@ class MapProvider extends ChangeNotifier {
   /// Closes the active trail into a territory polygon when it loops back near
   /// its start, then resets the trail so a new one can begin.
   void _maybeCloseLoop() {
-    if (_trail.length < _minLoopPoints) return;
+    List<LatLng>? loop;
 
-    final closeMeters = _distance.as(LengthUnit.Meter, _trail.first, _trail.last);
-    if (closeMeters > _loopCloseMeters) return;
+    if (_trail.length >= _minLoopPoints) {
+      final closeMeters =
+          _distance.as(LengthUnit.Meter, _trail.first, _trail.last);
+      if (closeMeters <= _loopCloseMeters) {
+        loop = List<LatLng>.of(_trail);
+      }
+    }
 
-    _closedLoop = List<LatLng>.of(_trail);
+    loop ??= _geometry.selfIntersectionLoop(_trail);
+    if (loop == null) return;
+
+    _closedLoop = loop;
     _closedLoopVersion++;
 
     _trail.clear();

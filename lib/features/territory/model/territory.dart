@@ -33,6 +33,24 @@ class Territory {
 
   bool get isRenderable => polygon.length >= 3;
 
+  Territory copyWith({
+    String? id,
+    String? ownerId,
+    String? colorHex,
+    double? areaSqMeters,
+    List<LatLng>? polygon,
+    int? updatedAt,
+  }) {
+    return Territory(
+      id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
+      colorHex: colorHex ?? this.colorHex,
+      areaSqMeters: areaSqMeters ?? this.areaSqMeters,
+      polygon: polygon ?? this.polygon,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
   /// Payload written under `territories/<id>` (id is the node key, omitted).
   Map<String, Object?> toJson() {
     return {

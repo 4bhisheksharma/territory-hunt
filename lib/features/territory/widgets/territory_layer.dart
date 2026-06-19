@@ -6,8 +6,6 @@ import 'package:territory_hunt/features/map/utils/player_color.dart';
 import '../provider/territory_provider.dart';
 
 /// Renders every player's territory as a filled, semi-transparent polygon.
-///
-/// Rebuilds only when territories change (via [TerritoryProvider.version]).
 class TerritoryLayer extends StatelessWidget {
   const TerritoryLayer({super.key});
 
@@ -15,7 +13,7 @@ class TerritoryLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Selector<TerritoryProvider, int>(
       selector: (_, provider) => provider.version,
-      builder: (context, _, _) {
+      builder: (context, _, __) {
         final territories = context.read<TerritoryProvider>().territories;
         if (territories.isEmpty) return const SizedBox.shrink();
 

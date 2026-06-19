@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:provider/provider.dart';
+import 'package:territory_hunt/features/map/provider/trails_provider.dart';
+import 'package:territory_hunt/features/map/utils/player_color.dart';
+import 'package:territory_hunt/features/map/widgets/avatar_heading_marker.dart';
+import 'package:territory_hunt/features/profile/provider/players_provider.dart';
 
-import '../provider/trails_provider.dart';
-import '../utils/player_color.dart';
-
-/// Shows a coloured marker at each other player's latest trail position, so
-/// rivals are easy to spot even when their trail is short.
+/// Avatar markers for remote players at their latest trail position.
 class RemotePlayersLayer extends StatelessWidget {
   const RemotePlayersLayer({super.key});
 
@@ -14,9 +14,11 @@ class RemotePlayersLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Selector<TrailsProvider, int>(
       selector: (_, provider) => provider.version,
-      builder: (context, _, _) {
+      builder: (context, _, __) {
         final trails = context.read<TrailsProvider>().otherTrails;
         if (trails.isEmpty) return const SizedBox.shrink();
+
+        final players = context.read<PlayersProvider>();
 
         return MarkerLayer(
           markers: [
@@ -24,37 +26,31 @@ class RemotePlayersLayer extends StatelessWidget {
               if (trail.points.isNotEmpty)
                 Marker(
                   point: trail.points.last,
-                  width: 22,
-                  height: 22,
-                  child: _PlayerDot(color: PlayerColor.fromHex(trail.colorHex)),
+                  width: 40,
+                  height: 40,
+                  child: Builder(
+                    builder: (context) {
+                      final profile = players.profileFor(trail.uid);
+                      final name = profile?.displayName ?? 'Player';
+                      return AvatarHeadingMarker(
+                        photoUrl: profile?.photoUrl,
+                        initials: _initials(name),
+                        color: PlayerColor.fromHex(trail.colorHex),
+                        size: 38,
+                      );
+                    },
+                  ),
                 ),
           ],
         );
       },
     );
   }
-}
 
-class _PlayerDot extends StatelessWidget {
-  const _PlayerDot({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        border: Border.all(color: Colors.white, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-    );
+  static String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 }

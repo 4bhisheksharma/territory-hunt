@@ -9,10 +9,7 @@ import '../model/territory.dart';
 import '../services/geometry_service.dart';
 import '../services/territory_service.dart';
 
-/// Persists the local player's closed loops as territories and exposes every
-/// player's territories for rendering (feature.md F5 create + F6 render).
-///
-/// Driven by a `ChangeNotifierProxyProvider`: [sync] runs on auth/map changes.
+/// Persists closed loops with F7 capture logic and exposes all territories.
 class TerritoryProvider extends ChangeNotifier {
   TerritoryProvider({
     TerritoryService? service,
@@ -23,7 +20,6 @@ class TerritoryProvider extends ChangeNotifier {
   final TerritoryService _service;
   final GeometryService _geometry;
 
-  /// Ignore accidental micro-loops below this area.
   static const double _minAreaSqMeters = 25;
 
   StreamSubscription<List<Territory>>? _subscription;
@@ -32,9 +28,8 @@ class TerritoryProvider extends ChangeNotifier {
   List<Territory> _territories = const [];
   int _version = 0;
   int _lastHandledLoopVersion = 0;
-  bool _creating = false;
+  bool _capturing = false;
 
-  /// All known territories. Listen via [version] for cheap rebuilds.
   List<Territory> get territories => _territories;
   int get version => _version;
 
@@ -50,6 +45,13 @@ class TerritoryProvider extends ChangeNotifier {
     return _territories.where((t) => t.ownerId == uid).length;
   }
 
+  Territory? territoryAt(LatLng point) {
+    for (final territory in _territories) {
+      if (_geometry.contains(point, territory.polygon)) return territory;
+    }
+    return null;
+  }
+
   void sync({required String? uid, required MapProvider map}) {
     if (uid != _uid) {
       _uid = uid;
@@ -57,7 +59,7 @@ class TerritoryProvider extends ChangeNotifier {
       _resubscribe();
     }
     if (uid == null) return;
-    _maybePersistLoop(uid, map);
+    _maybeCaptureLoop(uid, map);
   }
 
   void _resubscribe() {
@@ -85,35 +87,72 @@ class TerritoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _maybePersistLoop(String uid, MapProvider map) {
+  void _maybeCaptureLoop(String uid, MapProvider map) {
     if (map.closedLoopVersion == _lastHandledLoopVersion) return;
     _lastHandledLoopVersion = map.closedLoopVersion;
 
     final loop = map.closedLoop;
-    if (loop == null || loop.length < 3 || _creating) return;
+    if (loop == null || loop.length < 3 || _capturing) return;
 
     final area = _geometry.areaSqMeters(loop);
     if (area < _minAreaSqMeters) return;
 
-    final territory = Territory(
-      id: '',
-      ownerId: uid,
-      colorHex: PlayerColor.hexFromUid(uid),
-      areaSqMeters: area,
-      polygon: List<LatLng>.of(loop),
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
-    );
-    unawaited(_safeCreate(territory));
+    unawaited(_applyCapture(uid, loop));
   }
 
-  Future<void> _safeCreate(Territory territory) async {
-    _creating = true;
+  Future<void> _applyCapture(String uid, List<LatLng> loop) async {
+    _capturing = true;
     try {
-      await _service.create(territory);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final colorHex = PlayerColor.hexFromUid(uid);
+      final overlapping = _territories
+          .where((t) => _geometry.overlaps(loop, t.polygon))
+          .toList();
+
+      final upserts = <String, Object?>{};
+      final deletes = <String>[];
+
+      var attackerPoly = List<LatLng>.of(loop);
+
+      for (final victim in overlapping) {
+        if (victim.ownerId == uid) {
+          attackerPoly = _geometry.union(attackerPoly, victim.polygon);
+          deletes.add(victim.id);
+        } else {
+          final remaining = _geometry.difference(victim.polygon, loop);
+          final remainingArea = _geometry.areaSqMeters(remaining);
+          if (remaining.length < 3 || remainingArea < _minAreaSqMeters) {
+            deletes.add(victim.id);
+          } else {
+            upserts[victim.id] = victim
+                .copyWith(
+                  polygon: remaining,
+                  areaSqMeters: remainingArea,
+                  updatedAt: now,
+                )
+                .toJson();
+          }
+        }
+      }
+
+      final finalArea = _geometry.areaSqMeters(attackerPoly);
+      if (attackerPoly.length >= 3 && finalArea >= _minAreaSqMeters) {
+        final ref = _service.newRef();
+        upserts[ref.key!] = Territory(
+          id: ref.key!,
+          ownerId: uid,
+          colorHex: colorHex,
+          areaSqMeters: finalArea,
+          polygon: attackerPoly,
+          updatedAt: now,
+        ).toJson();
+      }
+
+      await _service.applyBatch(upserts: upserts, deleteIds: deletes);
     } catch (error) {
-      debugPrint('TerritoryProvider: failed to create territory -> $error');
+      debugPrint('TerritoryProvider: capture failed -> $error');
     } finally {
-      _creating = false;
+      _capturing = false;
     }
   }
 
