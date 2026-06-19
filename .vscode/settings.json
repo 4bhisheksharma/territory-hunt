@@ -1,0 +1,16 @@
+{
+  "//": "Stop the editor's file watcher/indexer from locking generated build outputs, which on Windows causes Gradle errors like 'Couldn't delete R.jar' / 'BuildConfig.class already exists'.",
+  "files.watcherExclude": {
+    "**/build/**": true,
+    "**/.dart_tool/**": true,
+    "**/.gradle/**": true,
+    "**/android/.gradle/**": true,
+    "**/ios/Pods/**": true
+  },
+  "search.exclude": {
+    "**/build": true,
+    "**/.dart_tool": true,
+    "**/.gradle": true
+  },
+  "dart.analysisExcludedFolders": ["build", ".dart_tool", ".gradle"]
+}

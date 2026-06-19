@@ -1,8 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:territory_hunt/core/widgets/confirm_dialog.dart';
 import 'package:territory_hunt/core/widgets/status_view.dart';
 import 'package:territory_hunt/features/auth/provider/auth_provider.dart';
 import 'package:territory_hunt/features/map/provider/map_provider.dart';
@@ -11,10 +11,13 @@ import 'package:territory_hunt/features/map/widgets/current_location_layer.dart'
 import 'package:territory_hunt/features/map/widgets/debug_movement_panel.dart';
 import 'package:territory_hunt/features/map/widgets/location_hud.dart';
 import 'package:territory_hunt/features/map/widgets/permission_prompt.dart';
+import 'package:territory_hunt/features/map/widgets/remote_players_layer.dart';
+import 'package:territory_hunt/features/map/widgets/remote_trails_layer.dart';
 import 'package:territory_hunt/features/map/widgets/trail_layer.dart';
+import 'package:territory_hunt/features/territory/provider/territory_provider.dart';
+import 'package:territory_hunt/features/territory/widgets/territory_hud.dart';
+import 'package:territory_hunt/features/territory/widgets/territory_layer.dart';
 
-/// Snapshot of the gates that decide which view to show, so the heavy map
-/// subtree only rebuilds when one of these flips (not on every GPS tick).
 typedef _MapGate = ({bool initializing, bool canTrack, bool hasFix});
 
 class MapScreen extends StatefulWidget {
@@ -24,13 +27,15 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   final MapController _mapController = MapController();
   late final MapProvider _mapProvider;
 
   bool _mapReady = false;
   bool _follow = true;
   LatLng? _lastCentered;
+  AnimationController? _cameraController;
+  LatLngTween? _cameraTween;
 
   @override
   void initState() {
@@ -45,18 +50,29 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     _mapProvider.removeListener(_onProviderUpdate);
+    _cameraController?.dispose();
     _mapController.dispose();
     super.dispose();
   }
 
-  /// Camera follow runs off the provider listener, keeping camera moves out of
-  /// the widget build path entirely.
   void _onProviderUpdate() {
     if (!_mapReady || !_follow) return;
     final position = _mapProvider.currentPosition;
     if (position == null || position == _lastCentered) return;
+
+    final from = _lastCentered ?? position;
     _lastCentered = position;
-    _mapController.move(position, _mapController.camera.zoom);
+
+    _cameraTween = LatLngTween(begin: from, end: position);
+    _cameraController?.dispose();
+    _cameraController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    )..addListener(() {
+        final point = _cameraTween!.transform(_cameraController!.value);
+        _mapController.move(point, _mapController.camera.zoom);
+      });
+    _cameraController!.forward();
   }
 
   void _onMapReady() {
@@ -76,22 +92,9 @@ class _MapScreenState extends State<MapScreen> {
     if (_follow) _recenter();
   }
 
-  Future<void> _confirmSignOut() async {
-    final confirmed = await ConfirmDialog.show(
-      context,
-      title: 'Sign out',
-      message:
-          'You will stop tracking and need to sign in again to continue your hunt.',
-      confirmLabel: 'Sign out',
-      isDestructive: true,
-      icon: Icons.logout,
-    );
-
-    if (!confirmed || !mounted) return;
-
-    await _mapProvider.stopTracking();
-    if (!mounted) return;
-    await context.read<AuthProvider>().signOut();
+  void _onMapTap(TapPosition _, LatLng point) {
+    final territory = context.read<TerritoryProvider>().territoryAt(point);
+    if (territory != null) showTerritorySheet(context, territory);
   }
 
   @override
@@ -101,17 +104,6 @@ class _MapScreenState extends State<MapScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Territory Hunt'),
-        actions: [
-          IconButton(
-            onPressed: _confirmSignOut,
-            icon: const Icon(Icons.logout),
-            tooltip: 'Sign out',
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: Selector<MapProvider, _MapGate>(
         selector: (_, map) => (
           initializing: map.isInitializing,
@@ -128,7 +120,24 @@ class _MapScreenState extends State<MapScreen> {
             );
           }
           if (!gate.hasFix) {
-            return const LoadingView(message: 'Waiting for GPS fix...');
+            return Stack(
+              children: [
+                const LoadingView(message: 'Waiting for GPS fix...'),
+                if (kDebugMode)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 40,
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: context.read<MapProvider>().useDemoLocation,
+                        icon: const Icon(Icons.place_outlined),
+                        label: const Text('Use demo location'),
+                      ),
+                    ),
+                  ),
+              ],
+            );
           }
           return _buildMap(trailColor);
         },
@@ -146,6 +155,7 @@ class _MapScreenState extends State<MapScreen> {
           initialCenter: initialCenter,
           trailColor: trailColor,
           onMapReady: _onMapReady,
+          onTap: _onMapTap,
         ),
         Positioned(
           left: 16,
@@ -183,8 +193,19 @@ class _MapScreenState extends State<MapScreen> {
           bottom: 16,
           child: SafeArea(
             top: false,
-            child: Consumer<MapProvider>(
-              builder: (_, map, _) => LocationHud(map: map),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: TerritoryHud(),
+                ),
+                const SizedBox(height: 10),
+                Consumer<MapProvider>(
+                  builder: (_, map, _) => LocationHud(map: map),
+                ),
+              ],
             ),
           ),
         ),
@@ -193,20 +214,20 @@ class _MapScreenState extends State<MapScreen> {
   }
 }
 
-/// The map itself. Built once when the map view is shown; the dynamic layers
-/// inside subscribe to the provider independently for minimal rebuilds.
 class _MapView extends StatelessWidget {
   const _MapView({
     required this.controller,
     required this.initialCenter,
     required this.trailColor,
     required this.onMapReady,
+    required this.onTap,
   });
 
   final MapController controller;
   final LatLng initialCenter;
   final Color trailColor;
   final VoidCallback onMapReady;
+  final void Function(TapPosition, LatLng) onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +239,7 @@ class _MapView extends StatelessWidget {
         minZoom: 3,
         maxZoom: 19,
         onMapReady: onMapReady,
+        onTap: onTap,
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
@@ -227,11 +249,12 @@ class _MapView extends StatelessWidget {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'app.abhishek.territoryhunt',
           maxNativeZoom: 19,
-          // flutter_map's default NetworkTileProvider already caches tiles and
-          // aborts obsolete requests, which keeps panning/zooming smooth.
           tileProvider: NetworkTileProvider(),
         ),
+        const TerritoryLayer(),
+        const RemoteTrailsLayer(),
         TrailLayer(color: trailColor),
+        const RemotePlayersLayer(),
         const CurrentLocationLayer(),
       ],
     );
