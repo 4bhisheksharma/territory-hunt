@@ -4,6 +4,7 @@ import 'package:territory_hunt/core/theme/app_theme.dart';
 import 'package:territory_hunt/features/auth/provider/auth_provider.dart';
 import 'package:territory_hunt/features/auth/screens/auth_screen.dart';
 import 'package:territory_hunt/features/map/provider/map_provider.dart';
+import 'package:territory_hunt/features/map/provider/trails_provider.dart';
 import 'package:territory_hunt/features/map/screens/map_screen.dart';
 
 class MainApp extends StatelessWidget {
@@ -15,6 +16,13 @@ class MainApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MapProvider()),
+        ChangeNotifierProxyProvider2<AuthProvider, MapProvider, TrailsProvider>(
+          create: (_) => TrailsProvider(),
+          update: (_, auth, map, trails) {
+            (trails ??= TrailsProvider()).sync(uid: auth.user?.uid, map: map);
+            return trails;
+          },
+        ),
       ],
       child: MaterialApp(
         title: 'Territory Hunt',

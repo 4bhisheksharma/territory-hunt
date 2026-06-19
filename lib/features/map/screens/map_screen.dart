@@ -11,6 +11,7 @@ import 'package:territory_hunt/features/map/widgets/current_location_layer.dart'
 import 'package:territory_hunt/features/map/widgets/debug_movement_panel.dart';
 import 'package:territory_hunt/features/map/widgets/location_hud.dart';
 import 'package:territory_hunt/features/map/widgets/permission_prompt.dart';
+import 'package:territory_hunt/features/map/widgets/remote_trails_layer.dart';
 import 'package:territory_hunt/features/map/widgets/trail_layer.dart';
 
 /// Snapshot of the gates that decide which view to show, so the heavy map
@@ -231,6 +232,7 @@ class _MapView extends StatelessWidget {
           // aborts obsolete requests, which keeps panning/zooming smooth.
           tileProvider: NetworkTileProvider(),
         ),
+        const RemoteTrailsLayer(),
         TrailLayer(color: trailColor),
         const CurrentLocationLayer(),
       ],
