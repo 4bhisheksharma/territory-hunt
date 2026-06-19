@@ -11,8 +11,11 @@ import 'package:territory_hunt/features/map/widgets/current_location_layer.dart'
 import 'package:territory_hunt/features/map/widgets/debug_movement_panel.dart';
 import 'package:territory_hunt/features/map/widgets/location_hud.dart';
 import 'package:territory_hunt/features/map/widgets/permission_prompt.dart';
+import 'package:territory_hunt/features/map/widgets/remote_players_layer.dart';
 import 'package:territory_hunt/features/map/widgets/remote_trails_layer.dart';
 import 'package:territory_hunt/features/map/widgets/trail_layer.dart';
+import 'package:territory_hunt/features/territory/widgets/territory_hud.dart';
+import 'package:territory_hunt/features/territory/widgets/territory_layer.dart';
 
 /// Snapshot of the gates that decide which view to show, so the heavy map
 /// subtree only rebuilds when one of these flips (not on every GPS tick).
@@ -184,8 +187,19 @@ class _MapScreenState extends State<MapScreen> {
           bottom: 16,
           child: SafeArea(
             top: false,
-            child: Consumer<MapProvider>(
-              builder: (_, map, _) => LocationHud(map: map),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: TerritoryHud(),
+                ),
+                const SizedBox(height: 10),
+                Consumer<MapProvider>(
+                  builder: (_, map, _) => LocationHud(map: map),
+                ),
+              ],
             ),
           ),
         ),
@@ -232,8 +246,10 @@ class _MapView extends StatelessWidget {
           // aborts obsolete requests, which keeps panning/zooming smooth.
           tileProvider: NetworkTileProvider(),
         ),
+        const TerritoryLayer(),
         const RemoteTrailsLayer(),
         TrailLayer(color: trailColor),
+        const RemotePlayersLayer(),
         const CurrentLocationLayer(),
       ],
     );

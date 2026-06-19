@@ -19,6 +19,11 @@ class MapProvider extends ChangeNotifier {
   static const double _minSegmentMeters = 4;
   static const Distance _distance = Distance();
 
+  /// A loop closes when the trail has at least [_minLoopPoints] points and the
+  /// latest point is within [_loopCloseMeters] of the start (feature.md F5).
+  static const double _loopCloseMeters = 20;
+  static const int _minLoopPoints = 6;
+
   LatLng? _currentPosition;
   double? _accuracyMeters;
   double? _speedMps;
@@ -31,6 +36,9 @@ class MapProvider extends ChangeNotifier {
   int _trailVersion = 0;
   bool _isRecording = true;
   double _trailDistanceMeters = 0;
+
+  List<LatLng>? _closedLoop;
+  int _closedLoopVersion = 0;
   bool _isSimulating = false;
   Timer? _simulationTimer;
   int _simulationBearingIndex = 0;
@@ -57,6 +65,12 @@ class MapProvider extends ChangeNotifier {
   bool get isRecording => _isRecording;
   double get trailDistanceMeters => _trailDistanceMeters;
   bool get isSimulating => _isSimulating;
+
+  /// The most recently closed loop polygon, and a counter that increments each
+  /// time a new loop closes. Consumers persist a territory when the version
+  /// changes (see `TerritoryProvider`).
+  List<LatLng>? get closedLoop => _closedLoop;
+  int get closedLoopVersion => _closedLoopVersion;
 
   Future<void> initializeTracking() async {
     if (_isInitializing) return;
@@ -216,6 +230,23 @@ class MapProvider extends ChangeNotifier {
 
     _trail.add(point);
     _trailDistanceMeters += meters;
+    _trailVersion++;
+    _maybeCloseLoop();
+  }
+
+  /// Closes the active trail into a territory polygon when it loops back near
+  /// its start, then resets the trail so a new one can begin.
+  void _maybeCloseLoop() {
+    if (_trail.length < _minLoopPoints) return;
+
+    final closeMeters = _distance.as(LengthUnit.Meter, _trail.first, _trail.last);
+    if (closeMeters > _loopCloseMeters) return;
+
+    _closedLoop = List<LatLng>.of(_trail);
+    _closedLoopVersion++;
+
+    _trail.clear();
+    _trailDistanceMeters = 0;
     _trailVersion++;
   }
 

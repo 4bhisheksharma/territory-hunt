@@ -59,8 +59,10 @@ class TrailsProvider extends ChangeNotifier {
 
     _subscription = _service.watchTrails().listen(
       _onRemoteTrails,
-      onError: (_) {
-        // Tolerate transient database errors; keep last known trails.
+      onError: (Object error) {
+        // Surface read failures (e.g. denied database rules) while tolerating
+        // them so the rest of the app keeps working.
+        debugPrint('TrailsProvider: failed to read trails/ -> $error');
       },
     );
   }
