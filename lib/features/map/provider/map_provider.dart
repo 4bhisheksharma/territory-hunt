@@ -132,6 +132,17 @@ class MapProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Debug-only: seed a starting position so the map can render without a real
+  /// GPS fix (useful on emulators). A real fix later will override this.
+  void useDemoLocation([LatLng? at]) {
+    if (_currentPosition != null) return;
+    _updatePosition(
+      at ?? const LatLng(27.7172, 85.3240),
+      accuracyMeters: 5,
+      speedMps: 0,
+    );
+  }
+
   /// Moves the player one simulated step for debug/testing (≈12 m).
   void simulateStep(double bearingDegrees) {
     final origin = _currentPosition;

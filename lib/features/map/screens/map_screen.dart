@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -132,7 +133,24 @@ class _MapScreenState extends State<MapScreen> {
             );
           }
           if (!gate.hasFix) {
-            return const LoadingView(message: 'Waiting for GPS fix...');
+            return Stack(
+              children: [
+                const LoadingView(message: 'Waiting for GPS fix...'),
+                if (kDebugMode)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 40,
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: context.read<MapProvider>().useDemoLocation,
+                        icon: const Icon(Icons.place_outlined),
+                        label: const Text('Use demo location'),
+                      ),
+                    ),
+                  ),
+              ],
+            );
           }
           return _buildMap(trailColor);
         },

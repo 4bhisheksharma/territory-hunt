@@ -18,6 +18,9 @@ class MainApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MapProvider()),
         ChangeNotifierProxyProvider2<AuthProvider, MapProvider, TrailsProvider>(
+          // Eager so publishing/subscribing start as soon as the user is signed
+          // in, not only once the map layers are mounted.
+          lazy: false,
           create: (_) => TrailsProvider(),
           update: (_, auth, map, trails) {
             (trails ??= TrailsProvider()).sync(uid: auth.user?.uid, map: map);
@@ -26,6 +29,7 @@ class MainApp extends StatelessWidget {
         ),
         ChangeNotifierProxyProvider2<AuthProvider, MapProvider,
             TerritoryProvider>(
+          lazy: false,
           create: (_) => TerritoryProvider(),
           update: (_, auth, map, territory) {
             (territory ??= TerritoryProvider())
